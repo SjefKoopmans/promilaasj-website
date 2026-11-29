@@ -10,7 +10,6 @@
 // option = true      = optioneel   (nog geen bevestigd optreden; toont een "Optie"-label)
 // Besloten feesten staan met titel "Besloten feest" en zonder venue/city/url (privacy).
 window.GIGS = [
-	{ date: "2026-11-28", title: "11x 11 jubileum", venue: "SPORTHAL DE KOEWEIDE", city: "Montfort" },
 	{ date: "2027-01-09", title: "Prinsebal Wuilus", venue: "VILGAARD BMV DE", city: "Velden" },
 	{ date: "2027-01-09", title: "ZAAL 4 EVENTS", venue: "ZAAL 4 EVENTS", city: "Gennep" },
 	{ date: "2027-01-17", title: "dameszitting", venue: "TREFPUNT", city: "Elsloo" },

@@ -2,18 +2,23 @@
 // Wordt aangeroepen door .github/workflows/sync-gigs.yml (elke dag, en handmatig via "Run workflow").
 //
 // Veiligheid: de widget-URL (env ARTWIN_ICAL_URL, een GitHub Actions secret) levert het VOLLEDIGE
-// boekingsobject van Artwin, inclusief venue- en booking-telefoonnummers en adressen. Dit script
-// laat alleen de velden door die al in gigs.js stonden (date, title, venue, city, url) — de rest
-// wordt bewust nooit weggeschreven, ook niet als Artwin in de toekomst meer velden toevoegt.
+// boekingsobject van Artwin, inclusief venue- en booking-telefoonnummers, adressen en coördinaten.
+// Dit script laat alleen een vaste lijst velden door (date, title, venue, city, url, option en, voor
+// openbare optredens, address en postal voor de "Route"-link op de site) — de rest wordt bewust
+// nooit weggeschreven, ook niet als Artwin in de toekomst meer velden toevoegt. Telefoonnummers en
+// coördinaten (geo) komen dus nooit in gigs.js.
 // Boekingen met private = "1" (besloten feesten) blijven zichtbaar als datum, maar met titel
-// "Besloten feest" en zonder venue/stad/link — nooit de naam van de opdrachtgever op de site.
+// "Besloten feest" en zonder venue/stad/link/adres/postcode — nooit de naam of het adres van de
+// opdrachtgever op de site.
+//
+// Test: met env GIGS_OUT_FILE kan de uitvoer naar een ander bestand worden geschreven.
 
 import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const OUT_FILE = join(ROOT, "assets/js/gigs.js");
+const OUT_FILE = process.env.GIGS_OUT_FILE || join(ROOT, "assets/js/gigs.js");
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const url = process.env.ARTWIN_ICAL_URL;
@@ -53,6 +58,9 @@ function decodeEntities(s) {
   });
 }
 
+// Adres/postcode: trimmen, tussenliggende witruimte tot één spatie, entities decoderen.
+const cleanText = (s) => decodeEntities(typeof s === "string" ? s : "").replace(/\s+/g, " ").trim();
+
 const skipped = [];
 const gigs = raw
   .map((g) => {
@@ -68,9 +76,11 @@ const gigs = raw
     const title = decodeEntities((g.event?.title || "").trim() || (g.venue?.name || "").trim());
     const venue = decodeEntities((g.venue?.name || "").trim());
     const city = decodeEntities((g.venue?.city || "").trim());
+    const address = cleanText(g.venue?.address);
+    const postal = cleanText(g.venue?.postal);
     const ticketUrl = isHttpsUrl(g.event?.website_tickets) ? g.event.website_tickets : isHttpsUrl(g.event?.website) ? g.event.website : "";
     const option = g.status !== "1";
-    return { gig_id: g.gig_id, date, title, venue, city, url: ticketUrl, option };
+    return { gig_id: g.gig_id, date, title, venue, city, address, postal, url: ticketUrl, option };
   })
   .filter((g) => {
     if (!DATE_RE.test(g.date) || !g.title) { skipped.push(`${g.gig_id ?? "?"}: geen geldige datum of titel, overgeslagen`); return false; }
@@ -90,6 +100,8 @@ const lines = gigs.map((g) => {
   const parts = [`date: ${JSON.stringify(g.date)}`, `title: ${JSON.stringify(g.title)}`];
   if (g.venue) parts.push(`venue: ${JSON.stringify(g.venue)}`);
   if (g.city) parts.push(`city: ${JSON.stringify(g.city)}`);
+  if (g.address) parts.push(`address: ${JSON.stringify(g.address)}`);
+  if (g.postal) parts.push(`postal: ${JSON.stringify(g.postal)}`);
   if (g.url) parts.push(`url: ${JSON.stringify(g.url)}`);
   if (g.option) parts.push(`option: true`);
   return `\t{ ${parts.join(", ")} },`;
@@ -104,8 +116,10 @@ const content = `// Agenda van Promilaasj.
 //
 // date  = JJJJ-MM-DD (verplicht)   title = naam van het optreden (verplicht)
 // venue, city, url = optioneel     (url = link naar kaartverkoop of eventpagina)
+// address, postal = optioneel      (straat + huisnummer en postcode, voor de "Route"-link; alleen bij
+//                                   openbare optredens. Zonder address valt de link terug op venue + city)
 // option = true      = optioneel   (nog geen bevestigd optreden; toont een "Optie"-label)
-// Besloten feesten staan met titel "Besloten feest" en zonder venue/city/url (privacy).
+// Besloten feesten staan met titel "Besloten feest" en zonder venue/city/url/address/postal (privacy).
 window.GIGS = [
 ${lines.join("\n")}
 ];

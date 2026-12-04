@@ -2,6 +2,12 @@
 
 Requested changes, newest first. The status is at the top of each ticket. The Chronos board (project `promilaasj-website`) carries a short card per ticket; the details live here.
 
+## backlog-20261204-route-link — "Route" link on every tour card
+
+**Status:** built (on branch `route-link`, not yet merged) · **Requested:** 2026-12-04 · **Built:** 2026-12-04
+
+**What:** Each tour card gets a "Route" link that opens navigation to the venue: Apple Maps on Apple devices, Google Maps elsewhere; none for private gigs. The sync now also passes `address` and `postal` (public gigs only) through to `gigs.js`; addresses appear after the first sync following the merge, until then the link falls back to venue + city. Full outcome in `backlog/backlog-20261204-route-link.md`.
+
 ## backlog-20260922-artwin-tour-sync — Auto-update tour dates from Artwin
 
 **Status:** built (on branch `artwin-tour-sync`, not yet merged) · **Requested:** 2026-09-22 · **Built:** 2026-09-22

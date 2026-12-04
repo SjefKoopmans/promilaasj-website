@@ -130,6 +130,18 @@
     return n;
   }
 
+  // Route: Apple Kaarten op Apple-apparaten (iPadOS meldt zich als Macintosh), anders Google Maps.
+  // Zonder venue en stad (besloten feesten) is er niets om naartoe te navigeren: geen link.
+  var APPLE = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+  function routeQuery(g) {
+    if (!g.venue && !g.city) return "";
+    if (g.address) return g.address + ", " + [g.postal, g.city].filter(Boolean).join(" ");
+    return [g.venue, g.city].filter(Boolean).join(", ");
+  }
+  function routeUrl(q) {
+    return APPLE ? "https://maps.apple.com/?daddr=" + encodeURIComponent(q) : "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(q);
+  }
+
   var gigs = (window.GIGS || [])
     .filter(function (g) { return g && g.title && g.date >= today && realDate(g.date); })
     .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
@@ -171,6 +183,16 @@
           a.append(el("span", "", "Meer info"), el("span", "", " →"));
           info.append(a);
         }
+        var query = g.title === "Besloten feest" ? "" : routeQuery(g);
+        if (query) {
+          var r = el("a", "route-link", "Route");
+          r.href = routeUrl(query);
+          r.target = "_blank";
+          r.rel = "noopener";
+          r.setAttribute("data-route", "");
+          r.setAttribute("aria-label", "Route naar " + (g.venue || g.city) + " (opent in een nieuw tabblad)");
+          info.append(r);
+        }
         li.append(date, info);
         ul.append(li);
       });
@@ -207,7 +229,7 @@
   var NEW_TAB_NOTE = " (opent in een nieuw tabblad)";
   var laptop = window.matchMedia("(min-width: 980px) and (hover: hover)");
   function setNewTab(on) {
-    document.querySelectorAll('a[href^="https://"]:not([data-yt])').forEach(function (a) {
+    document.querySelectorAll('a[href^="https://"]:not([data-yt]):not([data-route])').forEach(function (a) {
       var note = a.querySelector(".sr-note");
       if (on) {
         a.target = "_blank";

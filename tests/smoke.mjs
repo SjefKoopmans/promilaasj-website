@@ -1,7 +1,9 @@
 // Rooktest voor de site: starten met `npm test` (na `npm install`).
 // Gebruikt de geïnstalleerde Edge of Chrome; kies een ander met BROWSER_CHANNEL=chrome.
 import http from "node:http";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, rm } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, extname, join, normalize } from "node:path";
 import { chromium } from "playwright-core";
@@ -96,9 +98,9 @@ for (const w of [1440, 900, 390, 320]) {
   const { ctx, page } = await open({ width: 1200, height: 800 }, data);
   const titles = await page.$$eval("#gigs .gig h4", (n) => n.map((e) => e.textContent));
   check(JSON.stringify(titles) === JSON.stringify(["Vastelaovend", "Javascript-link", "11e van de 11e <b>x</b>", "Nieuw jaar optie"]), "agenda: gesorteerd, verleden en onmogelijke datums weg", JSON.stringify(titles));
-  const links = await page.$$eval("#gigs a", (n) => n.map((e) => e.href));
+  const links = await page.$$eval("#gigs a.more-info", (n) => n.map((e) => e.href));
   check(JSON.stringify(links) === JSON.stringify(["https://example.com/kaarten"]), "agenda: alleen echte https-links (plaatshouder '…' en javascript: genegeerd)", JSON.stringify(links));
-  check((await page.getAttribute("#gigs a", "target")) === "_blank", "agenda: 'Meer info' opent op een laptop in een nieuw tabblad");
+  check((await page.getAttribute("#gigs a.more-info", "target")) === "_blank", "agenda: 'Meer info' opent op een laptop in een nieuw tabblad");
   check((await page.$$("#gigs .gig b")).length === 0, "agenda: tekst wordt niet als HTML geïnterpreteerd");
   check(await page.isHidden("#gigs-empty"), "agenda: lege melding verborgen zodra er optredens zijn");
   const years = await page.$$eval("#gigs .tour-year", (n) => n.map((e) => e.textContent));
@@ -125,6 +127,66 @@ for (const w of [1440, 900, 390, 320]) {
   const none = await open({ width: 1200, height: 800 }, "window.GIGS=[];");
   check(await none.page.isVisible("#gigs-empty"), "agenda: nette melding zonder optredens");
   await none.ctx.close();
+}
+
+// 3b. Route-link: Google Maps (testbrowser), geen link bij besloten feest, terugval zonder adres
+{
+  const data = `window.GIGS=[
+    {date:"2999-02-06",title:"Echt",venue:"FANFAREZAAL \\"LEI VAN NAER\\"",city:"Echt",address:"Lisweg 8",postal:"6102 CW"},
+    {date:"2999-02-07",title:"Zonder adres",venue:"STATIONSPLEIN",city:"Roermond"},
+    {date:"2999-02-08",title:"Alleen stad",city:"Weert"},
+    {date:"2999-02-09",title:"Zonder postcode",venue:"Zaal",city:"Sittard",address:"Markt 1"},
+    {date:"2999-02-10",title:"Besloten feest"},
+    {date:"2999-02-11",title:"Besloten feest",venue:"Geheim",city:"Geheim",address:"Geheimstraat 1",postal:"1234 AB"}];`;
+  const { ctx, page } = await open({ width: 390, height: 800 }, data);
+  await page.click("#gigs .year-more");
+  const routes = await page.$$eval("#gigs .gig", (n) => n.map((e) => { const a = e.querySelector("a.route-link"); return { t: e.querySelector("h4").textContent, h: a && a.href, x: a && a.textContent, l: a && a.getAttribute("aria-label"), tg: a && a.target, r: a && a.rel }; }));
+  const G = "https://www.google.com/maps/dir/?api=1&destination=";
+  const by = (t) => routes.find((r) => r.t === t);
+  check(by("Echt").h === G + encodeURIComponent("Lisweg 8, 6102 CW Echt"), "route: met adres wordt 'adres, postcode stad' (Google Maps)", by("Echt").h);
+  check(by("Echt").x === "Route" && by("Echt").tg === "_blank" && by("Echt").r === "noopener" && /^Route naar FANFAREZAAL/.test(by("Echt").l), "route: tekst, nieuw tabblad, noopener en aria-label", JSON.stringify(by("Echt")));
+  check(by("Zonder adres").h === G + encodeURIComponent("STATIONSPLEIN, Roermond"), "route: zonder adres terugval op 'venue, stad'", by("Zonder adres").h);
+  check(by("Alleen stad").h === G + encodeURIComponent("Weert"), "route: alleen stad werkt ook", by("Alleen stad").h);
+  check(by("Zonder postcode").h === G + encodeURIComponent("Markt 1, Sittard"), "route: adres zonder postcode laat de postcode weg", by("Zonder postcode").h);
+  check(routes.filter((r) => r.t === "Besloten feest").every((r) => r.h === null), "route: geen link bij 'Besloten feest'", JSON.stringify(routes.filter((r) => r.t === "Besloten feest")));
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  check(over <= 0, "route: geen horizontaal scrollen op telefoon", String(over));
+  await ctx.close();
+  const mac = await browser.newContext({ viewport: { width: 1200, height: 800 }, userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15" });
+  const mp = await mac.newPage();
+  await mp.route("**/assets/js/gigs.js", (r) => r.fulfill({ contentType: "text/javascript", body: data }));
+  await mp.goto(BASE, { waitUntil: "load" });
+  check((await mp.getAttribute("#gigs a.route-link", "href")) === "https://maps.apple.com/?daddr=" + encodeURIComponent("Lisweg 8, 6102 CW Echt"), "route: Apple-apparaat opent Apple Kaarten");
+  await mac.close();
+}
+
+// 3c. Sync-mapping (scripts/sync-gigs.mjs) tegen een Artwin-achtig voorbeeld, zonder de echte feed
+{
+  const rec = (id, date, priv, venue, extra = {}) => ({ gig_id: id, date_start: date + " 21:30:00", status: "1", private: priv, venue: { name: "", address: "", city: "", state: "", postal: "", country: "NL", website: "", phone: "", geo: { status: "OK", latitude: "51.0987", longitude: "5.88585" }, ...venue }, event: { title: "", website: "", website_tickets: "", phone: "", soldout: "0", ...extra } });
+  const fixture = [
+    rec("1", "2027-02-06", "0", { name: "FANFAREZAAL &quot;LEI VAN NAER&quot;", address: "Lisweg 8", city: "Echt", postal: "6102 CW", phone: "+31 6 12345678" }),
+    rec("2", "2027-02-07", "0", { name: "STATIONSPLEIN", city: "Roermond" }),
+    rec("3", "2027-02-08", "0", { name: "Zaal A", address: "Monseigneur Savelbergweg  100", city: "Roermond", postal: "6001  AB" }),
+    rec("4", "2027-02-09", "0", { name: "Zaal B", address: "Oirsbekerweg 90 ", city: "Oirsbeek", postal: " 6439 AD" }),
+    rec("5", "2027-02-10", "1", { name: "Villa Geheim", address: "Geheimstraat 1", city: "Plaats", postal: "1234 AB", phone: "0612" }),
+    rec("6", "2027-02-11", "0", { name: "Caf&#233; &amp; Zaal", address: "Kerk&amp;straat 2", city: "Venlo", postal: "5911 AA" }),
+  ];
+  const feed = http.createServer((q, r) => { r.writeHead(200, { "content-type": "application/json" }); r.end(JSON.stringify(fixture)); });
+  await new Promise((r) => feed.listen(0, "127.0.0.1", r));
+  const out = join(tmpdir(), "promilaasj-sync-test-gigs.js");
+  const run = await new Promise((res) => execFile(process.execPath, [join(ROOT, "scripts/sync-gigs.mjs")], { env: { ...process.env, ARTWIN_ICAL_URL: `http://127.0.0.1:${feed.address().port}/`, GIGS_OUT_FILE: out }, encoding: "utf8" }, (err, stdout, stderr) => res({ status: err ? err.code || 1 : 0, stderr })));
+  feed.close();
+  const txt = await readFile(out, "utf8").catch(() => "");
+  const rows = txt ? new Function("window", txt + "; return window.GIGS;")({}) : [];
+  const row = (d) => rows.find((g) => g.date === d) || {};
+  check(run.status === 0 && rows.length === 6, "sync: voorbeeldfeed wordt omgezet", (run.stderr || "").slice(0, 200));
+  check(row("2027-02-06").address === "Lisweg 8" && row("2027-02-06").postal === "6102 CW" && row("2027-02-06").venue === 'FANFAREZAAL "LEI VAN NAER"', "sync: adres, postcode en venue (entities gedecodeerd)", JSON.stringify(row("2027-02-06")));
+  check(!("address" in row("2027-02-07")) && !("postal" in row("2027-02-07")), "sync: lege adres/postcode worden niet weggeschreven", JSON.stringify(row("2027-02-07")));
+  check(row("2027-02-08").address === "Monseigneur Savelbergweg 100" && row("2027-02-08").postal === "6001 AB" && row("2027-02-09").address === "Oirsbekerweg 90" && row("2027-02-09").postal === "6439 AD", "sync: spaties getrimd en dubbele spaties samengevoegd", JSON.stringify([row("2027-02-08"), row("2027-02-09")]));
+  check(JSON.stringify(row("2027-02-10")) === JSON.stringify({ date: "2027-02-10", title: "Besloten feest" }), "sync: besloten feest zonder venue, stad, adres en postcode", JSON.stringify(row("2027-02-10")));
+  check(row("2027-02-11").venue === "Café & Zaal" && row("2027-02-11").address === "Kerk&straat 2", "sync: entities in venue en adres gedecodeerd", JSON.stringify(row("2027-02-11")));
+  check(!/phone|latitude|longitude|geo|12345678|0612|Geheim/.test(txt.split("window.GIGS")[1] || "x"), "sync: telefoon, coördinaten en privégegevens komen nooit in de uitvoer");
+  await rm(out, { force: true });
 }
 
 // 4. De echte agenda (assets/js/gigs.js) is netjes ingevuld
@@ -179,7 +241,7 @@ for (const w of [1440, 900, 390, 320]) {
 }
 
 // 7. Links: op een laptop in een nieuw tabblad, op telefoon en tablet in hetzelfde tabblad
-const EXTERNAL = 'a[href^="https://"]:not([data-yt])';
+const EXTERNAL = 'a[href^="https://"]:not([data-yt]):not([data-route])';
 async function linkState(page) {
   return page.evaluate((sel) => {
     const ext = [...document.querySelectorAll(sel)];

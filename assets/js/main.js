@@ -185,7 +185,19 @@
         }
         var query = g.title === "Besloten feest" ? "" : routeQuery(g);
         if (query) {
-          var r = el("a", "route-link", "Route");
+          var r = el("a", "route-link");
+          var pin = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          pin.setAttribute("class", "pin");
+          pin.setAttribute("viewBox", "0 0 24 24");
+          pin.setAttribute("width", "16");
+          pin.setAttribute("height", "16");
+          pin.setAttribute("aria-hidden", "true");
+          pin.setAttribute("focusable", "false");
+          var pinPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          pinPath.setAttribute("fill", "currentColor");
+          pinPath.setAttribute("d", "M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z");
+          pin.append(pinPath);
+          r.append(pin, el("span", "", "Route"));
           r.href = routeUrl(query);
           r.target = "_blank";
           r.rel = "noopener";

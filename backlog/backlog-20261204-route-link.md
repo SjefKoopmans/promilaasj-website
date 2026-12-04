@@ -14,3 +14,5 @@
 **Important:** `assets/js/gigs.js` was deliberately not touched on this branch (the automated sync commits to it twice a day). Addresses appear in `gigs.js` after the first sync following the merge; until then the links fall back to venue + city.
 
 **Tests (`tests/smoke.mjs`):** route link present with the right Google URL, Apple URL on a Macintosh user agent, fallback without address, no link for "Besloten feest" (also when venue/address are present), no horizontal scroll on a phone. The sync mapping is tested against an Artwin-shaped fixture served from a local http server (address with double/trailing spaces, empty address, private gig with full address, encoded names, phone filled in).
+
+**Design:** design A (solid red button with pin icon and "ROUTE", 12px radius, min-height 44px, darker on hover) was chosen from 5 variants. Styles live in `assets/css/style.css` (`.gig .route-link`); the pin is an inline SVG built with `createElementNS` in `assets/js/main.js`.

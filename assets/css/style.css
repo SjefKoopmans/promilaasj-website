@@ -177,10 +177,9 @@ img.cover, .meta { display: flex; justify-content: space-between; align-items: c
 .gig .option-badge { display: inline-block; margin-top: 5px; padding: 3px 8px; border-radius: 999px; background: rgba(242, 138, 10, .14); border: 1px solid rgba(242, 138, 10, .5); color: #a35c00; font: 800 .56rem/1 var(--display); letter-spacing: .1em; text-transform: uppercase; }
 .gig .more-info { display: inline-block; margin-top: 4px; font: 700 .66rem/1.4 var(--display); letter-spacing: .1em; text-transform: uppercase; text-decoration: none; color: var(--ink); }
 .gig .more-info:hover { color: var(--red); }
-.gig .route-link { display: inline-block; margin: 4px 0 0 14px; font: 700 .66rem/1.4 var(--display); letter-spacing: .1em; text-transform: uppercase; text-decoration: none; color: var(--mute); }
-.gig .route-link:first-child, .gig p + .route-link { margin-left: 0; }
-.gig .option-badge + .route-link { margin-left: 10px; }
-.gig .route-link:hover { color: var(--red); }
+.gig .route-link { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin: 8px 8px 0 0; padding: 0 16px; border-radius: 12px; background: var(--red); color: #fff; font: 800 .72rem/1 var(--display); letter-spacing: .1em; text-transform: uppercase; text-decoration: none; transition: background .15s; }
+.gig .route-link:hover { background: #a50f18; color: #fff; }
+.gig .route-link .pin { flex: none; }
 .year-more { display: flex; width: 100%; justify-content: space-between; padding: 14px 20px; border: 0; border-top: 1px solid #eee; background: #fafafa; font: 700 .72rem/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); cursor: pointer; }
 .year-more:hover { color: var(--red); }
 .empty { margin-top: 48px; background: #fff; border-radius: 26px; box-shadow: var(--shadow); padding: 48px 24px; text-align: center; }

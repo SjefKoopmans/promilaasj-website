@@ -149,6 +149,8 @@ for (const w of [1440, 900, 390, 320]) {
   check(by("Alleen stad").h === G + encodeURIComponent("Weert"), "route: alleen stad werkt ook", by("Alleen stad").h);
   check(by("Zonder postcode").h === G + encodeURIComponent("Markt 1, Sittard"), "route: adres zonder postcode laat de postcode weg", by("Zonder postcode").h);
   check(routes.filter((r) => r.t === "Besloten feest").every((r) => r.h === null), "route: geen link bij 'Besloten feest'", JSON.stringify(routes.filter((r) => r.t === "Besloten feest")));
+  const rb = await page.$eval("#gigs a.route-link", (a) => ({ h: a.getBoundingClientRect().height, pin: !!a.querySelector('svg.pin[aria-hidden="true"][focusable="false"]') }));
+  check(rb.pin && rb.h >= 44, "route: knop met kaartspeld-icoon en minstens 44px hoog", JSON.stringify(rb));
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check(over <= 0, "route: geen horizontaal scrollen op telefoon", String(over));
   await ctx.close();

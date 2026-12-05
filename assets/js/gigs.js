@@ -26,6 +26,7 @@ window.GIGS = [
 	{ date: "2027-02-08", title: "Tröötekonkoer", venue: "MARKT SITTARD", city: "Sittard", address: "Markt" },
 	{ date: "2027-02-09", title: "Carnaval", venue: "MARKT EYGELSHOVEN", city: "Eygelshoven", address: "Terbruggen", postal: "6471" },
 	{ date: "2027-03-06", title: "Halfvasten", venue: "Café de Pruuver", city: "Afferden", address: "Langstraat 4", postal: "5851 BE" },
+	{ date: "2027-05-21", title: "Kermis", venue: "BIEJ DE VOGEL", city: "Montfort", address: "Markt 21", postal: "6065 AV" },
 	{ date: "2027-07-18", title: "ZLF 2027", venue: "Feestweide ZLF 2027", city: "Oirsbeek", address: "Oirsbekerweg 90", postal: "6438 HC" },
 	{ date: "2028-01-21", title: "Besloten feest" },
 	{ date: "2028-01-30", title: "prinse receptie", venue: "UNITAS", city: "Baarlo", address: "Wilhelminastraat 11 A", postal: "5991 AX" },
